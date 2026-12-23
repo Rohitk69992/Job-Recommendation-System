@@ -1,83 +1,39 @@
-# Job-Recommendation-System recovery
+# Job-Recommendation-System — Recovery & Archival Guide
 
-The recruitment service combines structured extraction, SQLite FTS, NetworkX skills, FAISS vectors and reciprocal rank fusion. FastAPI serves the Next.js client.
+**Archival date:** 2026-12-23
+**Repository URL:** https://github.com/Rohitk69992/Job-Recommendation-System
+**Default branch:** `main` (source commit `b542b69b8e7a6eb4c210554c285bb896b2f1a064`; docs commit `a120dcce80ee2dd6f370bd58bd1caf2e87e794da`)
+**Active development branch:** `docs/improve-readme` (source commit `6ade73cc1c99ac2f3e7305f7dc24665372298983`; docs commit `15000bf0c625ffb226f886d9be4a0988a2c648db`)
+**Local branch `feature/recommendation-evaluation`:** matches `main` (`b542b69b8e7a6eb4c210554c285bb896b2f1a064`)
+**Recovery script:** [`scripts/recover_job_rec.ps1`](scripts/recover_job_rec.ps1) (PowerShell 5.1 & 7+, non-destructive, idempotent)
 
-## Source record for 2026-12-23
+> Existing `README.md` is preserved unchanged. Note this repository is a fork of `manireddy11/Job-Recommendation-System`.
 
-[Job-Recommendation-System](https://github.com/Rohitk69992/Job-Recommendation-System) on `docs/improve-readme` at `6ade73cc1c99ac2f3e7305f7dc24665372298983` is the inspected source before this guide. A commit identifies source, not a last known passing build.
+## 1. Current State & External Assets Required
 
-Branch tips at inspection
+- Local checkout working tree is clean (`0` staged / `0` unstaged / `0` untracked).
+- **Critical ignored external assets (NOT in Git, ~961.7 MiB total):**
+  - `artifacts/recruitment_3db.sqlite` (543.95 MiB, 17 tables)
+  - `artifacts/_kaggle_staging.sqlite` (408.24 MiB, 1 table)
+  - Companion FAISS/embedding files in `artifacts/` and private/local resume corpus in `data/` (1.78 MiB).
+  - Re-ingesting Kaggle `asaniczka/1-3m-linkedin-jobs-and-skills-2024` cannot recreate private resumes or exact index state.
 
-- `docs/improve-readme` at `6ade73cc1c99ac2f3e7305f7dc24665372298983`
-- `main` at `b542b69b8e7a6eb4c210554c285bb896b2f1a064`
-
-Observed checkout pins. To continue one of these snapshots, substitute its hash for the source below. Keep each working directory separate.
-
-- `docs/improve-readme` at `6ade73cc1c99ac2f3e7305f7dc24665372298983`
-
-A local checkout was inspected. Git cannot reconstruct private settings, ignored state or unsaved changes. Preserve the index, working files, local refs and any stashes in an encrypted snapshot before changing branch.
-
-## Fresh Windows checkout
-
-Install Git for Windows and PowerShell. Authenticate with an authorized account using Git Credential Manager. Install Python with the Windows launcher. Use 3.11 as a reconstruction baseline unless the project manifest specifies otherwise. Install Node.js and npm. Follow the package engine constraints and lockfile. Start in a new parent directory. Review storage and network requirements before fetching a full clone. Stop after any failed command.
-
-```powershell
-$source = "b542b69b8e7a6eb4c210554c285bb896b2f1a064"
-git clone --branch docs/improve-readme https://github.com/Rohitk69992/Job-Recommendation-System.git Job-Recommendation-System
-if ($LASTEXITCODE) { throw "Clone failed" }
-Set-Location Job-Recommendation-System
-git switch -c recovery-$($source.Substring(0,8)) $source
-if ($LASTEXITCODE -or (git rev-parse HEAD) -ne $source) { throw "Source check failed" }
-git status --short
-```
-
-## Dependencies and private inputs
-
-GitHub language inventory includes Python, JavaScript, CSS, Batchfile, Shell. Inspect `frontend/package-lock.json`, `frontend/package.json`, `requirements.txt` for versions and build requirements. Do not commit recovered settings or data. Use a separate encrypted store for irreplaceable inputs. No external backup ID or validated restore was established.
-
-`frontend/package.json` declares `next ^15.5.29`, `react ^19.2.3`, `react-dom ^19.2.3`.
-
-Selected version constraints include `fastapi>=0.110.0`, `uvicorn[standard]>=0.29.0`, `pydantic>=2.6.0`, `numpy>=1.26.0`, `pandas>=2.2.0`.
-
-The inspected development checkout was docs/improve-readme. The local recommendation-evaluation branch tip matched the audited main source. Preserve branch names separately. Save artifacts/recruitment_3db.sqlite with consistent companion indexes, embedding model revisions, staged data and private inputs. Inspect src/config.py and src/storage_3db.py. Set NEXT_PUBLIC_API_URL to the loopback API. If the original corpus cannot be restored, scripts/ingest_kaggle_linkedin.py references Kaggle asaniczka/1-3m-linkedin-jobs-and-skills-2024. After license and download approval, python scripts/ingest_kaggle_linkedin.py --limit 5000 builds a reduced sample in a blank workspace. It cannot recover private resumes.
-
-## Rebuild the environment
-
-Work in a new checkout. Review package scripts before installation. Use the same PowerShell session for the checks below.
+## 2. Fresh Windows Recovery Workflow
 
 ```powershell
-py -3.11 -m venv .recovery-venv
-. .\.recovery-venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+$TargetDir = Read-Host "Parent directory"
+git clone --branch docs/improve-readme https://github.com/Rohitk69992/Job-Recommendation-System.git (Join-Path $TargetDir "Job-Recommendation-System")
+Set-Location (Join-Path $TargetDir "Job-Recommendation-System")
+
+.\scripts\recover_job_rec.ps1 -Mode Check -ExternalArtifactsRoot "<RESTORED_ARTIFACTS_ROOT>"
+.\scripts\recover_job_rec.ps1 -Mode Bootstrap -ApproveInstall
+.\scripts\recover_job_rec.ps1 -Mode Verify -ExternalArtifactsRoot "<RESTORED_ARTIFACTS_ROOT>"
 ```
 
-In a second terminal at the repository root, prepare the client. Start it after the API is ready.
+## 3. Startup & Next Task
 
-```powershell
-Set-Location frontend
-npm ci
-npm run dev
-```
-
-## Checks and startup
-
-Run schema changes and tests only after confirming a disposable target and a verified restore point. Run checks first.
-
-```powershell
-$env:PYTHONPATH = "."
-python tests/test_end_to_end.py
-```
-
-Continue with the following commands after resolving the prerequisites above.
-
-```powershell
-python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
-```
-
-## Next development task
-
-Check GET /health and /stats, then POST a synthetic resume through /recommend/text. Reconcile returned IDs with the restored database before comparing src/scoring.py results.
-
-## Verification and troubleshooting
-
-PARTIALLY VERIFIED. The development branch, source object, tracked paths and available implementation were inspected. Runtime behavior and the last fully working state are unverified. All other installation, service, data recovery and test steps are DOCUMENTED BUT NOT EXECUTED. If a file is missing, compare git ls-tree -r --name-only HEAD with the expected path and check the private manifest. On version conflicts, compare the active runtime and dependency pins before changing any lockfile. Preserve the failing copy and diagnostic output privately.
+- **API:** `$env:PYTHONPATH = "."; .\.venv\Scripts\python.exe -m uvicorn api.main:app --host 127.0.0.1 --port 8000`
+- **Frontend:** `Set-Location frontend; npm run dev` (set `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000`)
+- **Tests:** `$env:PYTHONPATH = "."; .\.venv\Scripts\python.exe tests/test_end_to_end.py`
+- **Next task:** Verify `/health`, `/stats`, and `/recommend/text` against the restored SQLite/FAISS snapshot, then evaluate `src/scoring.py`.
+- **Verification status (2026-12-23):** Source branches & `scripts/recover_job_rec.ps1` pushed and scanned (`gitleaks`: 0 leaks). SQLite/FAISS external backup & live app restart **NOT YET EXECUTED**.
